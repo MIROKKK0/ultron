@@ -96,7 +96,7 @@ def scan_repository(root: Path) -> dict:
             evidence.append(".github/workflows/recursive-evolution.yml: workflow requests repository write permissions and consumes the ULTRON LLM secret")
         findings.append(Finding(
             "AUTHZ-001", "HIGH", "Any self-registered installation can trigger privileged evolution", "HIGH",
-            "The public self-registration route lets a caller create an installation ID and token. The evolution route accepts that installation credential without an additional owner/admin capability, then dispatches a GitHub Actions worker. Device authentication is being treated as permission to spend the configured model budget and start repository automation.",
+            "The public self-registration route lets a caller create an installation ID and token. The evolution route accepts that installation credential without an additional owner/admin capability, then dispatches a GitHub Actions worker. This is an authorization gap: device authentication is being treated as permission to spend the configured model budget and start repository automation.",
             tuple(evidence),
             (
                 "1. A caller registers an installation using the public self-registration endpoint.",
