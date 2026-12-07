@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - feat/ultron-core-assistant
+      - ultron/integrated-assistant-v1
     paths:
       - "backend/**"
       - "security/**"
