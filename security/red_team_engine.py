@@ -190,7 +190,10 @@ def main() -> int:
         with open(summary_path, "a", encoding="utf-8") as stream: stream.write(markdown)
     print(markdown)
     threshold = {"critical": 4, "high": 3, "medium": 2, "low": 1, "never": 5}[args.fail_on]
-    blocking = [item for item in report["findings"] if severity_order_value(item.severity) >= threshold]
+    blocking = [
+        item for item in report["findings"]
+        if severity_order_value(str(item.get("severity", "INFO"))) >= threshold
+    ]
     return 1 if blocking else 0
 
 if __name__ == "__main__":
