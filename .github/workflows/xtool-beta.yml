@@ -66,11 +66,11 @@ jobs:
           test -d ULTRON.xcodeproj
           xcodebuild -list -project ULTRON.xcodeproj
 
-      - name: Checkout pinned xtool 2.0.0-beta.1
+      - name: Checkout pinned xtool 2.0.0-beta.2
         uses: actions/checkout@v4
         with:
           repository: xtool-org/xtool
-          ref: 2.0.0-beta.1
+          ref: 2.0.0-beta.2
           path: .xtool-source
 
       - name: Resolve xtool dependencies
