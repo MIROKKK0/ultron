@@ -2,7 +2,8 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from security.red_team_engine import scan_repository
+from unittest.mock import patch
+from security.red_team_engine import main, scan_repository
 
 class RedTeamEngineTests(unittest.TestCase):
     def setUp(self):
@@ -78,6 +79,24 @@ def enforce_public_limit():
         report = scan_repository(self.root)
         ids = {item["finding_id"] for item in report["findings"]}
         self.assertIn("RATE-001", ids)
+
+    def test_cli_threshold_handles_serialized_finding_dictionaries(self):
+        report = {
+            "summary": {"findings": 1, "by_severity": {"MEDIUM": 1}},
+            "findings": [{"severity": "MEDIUM", "finding_id": "RATE-001"}],
+        }
+        output = self.root / "report.json"
+        with patch("security.red_team_engine.scan_repository", return_value=report), \
+             patch("security.red_team_engine.render_markdown", return_value="# report"), \
+             patch("sys.argv", ["red_team_engine.py", "--root", str(self.root),
+                                "--json", str(output), "--fail-on", "high"]):
+            self.assertEqual(main(), 0)
+        report["findings"][0]["severity"] = "HIGH"
+        with patch("security.red_team_engine.scan_repository", return_value=report), \
+             patch("security.red_team_engine.render_markdown", return_value="# report"), \
+             patch("sys.argv", ["red_team_engine.py", "--root", str(self.root),
+                                "--json", str(output), "--fail-on", "high"]):
+            self.assertEqual(main(), 1)
 
     def test_does_not_flag_explicit_untrusted_memory_boundary(self):
         self.write("backend/generative.py", '''
