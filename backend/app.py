@@ -82,6 +82,26 @@ def require_installation(x_installation_id: str | None = Header(default=None),
     return x_installation_id
 
 
+def require_evolution_authorization(
+    x_installation_id: str | None = Header(default=None),
+    x_installation_token: str | None = Header(default=None),
+) -> str:
+    """Require a valid installation plus explicit owner-granted evolution permission."""
+    installation_id = require_installation(x_installation_id, x_installation_token)
+    with connect_db() as db:
+        row = execute(
+            db,
+            "SELECT evolution_enabled FROM installations WHERE installation_id=? AND revoked_at IS NULL",
+            (installation_id,),
+        ).fetchone()
+    if not row or not bool(row["evolution_enabled"]):
+        raise HTTPException(
+            status_code=403,
+            detail="Autoevolução não autorizada para esta instalação. O proprietário precisa conceder a permissão.",
+        )
+    return installation_id
+
+
 def connect_db():
     if DATABASE_URL.startswith(("postgres://", "postgresql://")):
         import psycopg
@@ -136,8 +156,9 @@ def init_db() -> None:
             )""")
             execute(db, """CREATE TABLE IF NOT EXISTS installations (
                 installation_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT, evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE
             )""")
+            execute(db, "ALTER TABLE installations ADD COLUMN IF NOT EXISTS evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE")
             execute(db, """CREATE TABLE IF NOT EXISTS agent_evaluations (
                 id BIGSERIAL PRIMARY KEY, installation_id TEXT NOT NULL, category TEXT NOT NULL,
                 score DOUBLE PRECISION NOT NULL, passed INTEGER NOT NULL, metrics_json TEXT NOT NULL,
@@ -178,8 +199,11 @@ def init_db() -> None:
             )""")
             execute(db, """CREATE TABLE IF NOT EXISTS installations (
                 installation_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT, evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE
             )""")
+            installation_columns = {row["name"] for row in execute(db, "PRAGMA table_info(installations)").fetchall()}
+            if "evolution_enabled" not in installation_columns:
+                execute(db, "ALTER TABLE installations ADD COLUMN evolution_enabled BOOLEAN NOT NULL DEFAULT 0")
             execute(db, """CREATE TABLE IF NOT EXISTS agent_evaluations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, installation_id TEXT NOT NULL, category TEXT NOT NULL,
                 score REAL NOT NULL, passed INTEGER NOT NULL, metrics_json TEXT NOT NULL,
@@ -278,6 +302,10 @@ class ImprovementRequest(BaseModel):
 
 class EvolutionDispatchRequest(BaseModel):
     objective: str = Field(default="", max_length=1000)
+
+
+class EvolutionPermissionRequest(BaseModel):
+    enabled: bool
 
 
 class PlanRequest(BaseModel):
@@ -956,6 +984,27 @@ def revoke_installation(installation_id: str) -> dict[str, bool]:
     return {"revoked": True}
 
 
+@app.put("/installations/{installation_id}/evolution", dependencies=[Depends(require_api_token)])
+def set_installation_evolution_permission(
+    installation_id: str,
+    payload: EvolutionPermissionRequest,
+) -> dict[str, Any]:
+    """Grant or revoke the ability of one installation to dispatch privileged evolution jobs."""
+    with connect_db() as db:
+        cursor = execute(
+            db,
+            "UPDATE installations SET evolution_enabled=? WHERE installation_id=? AND revoked_at IS NULL",
+            (payload.enabled, installation_id),
+        )
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Instalação não encontrada ou revogada.")
+    return {
+        "installation_id": installation_id,
+        "evolution_enabled": payload.enabled,
+        "changed_by": "server_owner",
+    }
+
+
 @app.post("/v2/memory")
 def add_typed_memory(payload: TypedMemoryRequest, installation_id: str = Depends(require_installation)) -> dict[str, Any]:
     with connect_db() as db:
@@ -1357,7 +1406,7 @@ def propose_improvement(request: ImprovementRequest) -> dict[str, Any]:
     return proposal
 
 
-@app.post("/evolution/dispatch", dependencies=[Depends(require_installation)])
+@app.post("/evolution/dispatch", dependencies=[Depends(require_evolution_authorization)])
 def dispatch_recursive_evolution(request: EvolutionDispatchRequest) -> dict[str, Any]:
     """Ask the default-branch worker to research and evolve the development core."""
     try:
