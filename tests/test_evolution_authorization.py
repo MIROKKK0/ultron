@@ -31,6 +31,27 @@ class EvolutionAuthorizationTests(unittest.TestCase):
         }
         return installation_id, auth
 
+    def test_public_self_registration_cannot_dispatch_evolution(self):
+        installation_id = "public-evolution-" + uuid.uuid4().hex
+        token = uuid.uuid4().hex + uuid.uuid4().hex
+        registered = client.post(
+            "/v2/installations/register",
+            json={"installation_id": installation_id, "installation_token": token},
+        )
+        self.assertEqual(registered.status_code, 200)
+        auth = {
+            "X-Installation-ID": installation_id,
+            "X-Installation-Token": token,
+        }
+        with patch("backend.app.dispatch_evolution_workflow") as dispatch:
+            response = client.post(
+                "/evolution/dispatch",
+                json={"objective": "attempt public self-registration dispatch"},
+                headers=auth,
+            )
+        self.assertEqual(response.status_code, 403)
+        dispatch.assert_not_called()
+
     def test_new_installation_cannot_dispatch_evolution_by_default(self):
         installation_id, auth = self._register_owner_managed_installation()
         with patch("backend.app.dispatch_evolution_workflow") as dispatch:
