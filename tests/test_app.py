@@ -436,7 +436,7 @@ class UltronTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
 
     def test_recursive_evolution_dispatches_default_branch_worker(self):
-        app.dependency_overrides[require_installation] = lambda: "test-installation"
+        app.dependency_overrides[require_evolution_authorization] = lambda: "test-installation"
         try:
             with patch.dict(os.environ, {
                 "ULTRON_GITHUB_TOKEN": "github-test-token",
@@ -450,7 +450,7 @@ class UltronTests(unittest.TestCase):
                         json={"objective": "melhorar o autoconhecimento"},
                     )
         finally:
-            app.dependency_overrides.pop(require_installation, None)
+            app.dependency_overrides.pop(require_evolution_authorization, None)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["dispatched"])
         self.assertEqual(response.json()["development_target"], "feat/ultron-core-assistant")
