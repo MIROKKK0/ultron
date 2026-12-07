@@ -92,7 +92,7 @@ struct ContentView: View {
                             .font(.headline.weight(.bold))
                             .foregroundStyle(.black)
                             .frame(width: 44, height: 44)
-                            .background(Color.cyan, in: Circle())
+                            .background(Color.red, in: Circle())
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending)
                     .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending ? 0.45 : 1)
@@ -268,7 +268,7 @@ private struct MessageBubble: View {
                     .padding(.vertical, 12)
                     .foregroundStyle(message.role == .user ? .black : .primary)
                     .background(
-                        message.role == .user ? Color.cyan : Color(.secondarySystemBackground),
+                        message.role == .user ? Color.red : Color(.secondarySystemBackground),
                         in: RoundedRectangle(cornerRadius: 19)
                     )
                 if message.role == .assistant {
@@ -293,7 +293,7 @@ private struct MessageBubble: View {
                     }
                     .font(.caption)
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(.red)
                     .padding(.horizontal, 8)
                 }
                 if message.role == .assistant, let strategy = message.strategy {
