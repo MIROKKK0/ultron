@@ -180,7 +180,7 @@ struct ChatClient {
         guard let scope = registrationScope(for: serverURL) else {
             throw ChatClientError.invalidServerURL
         }
-        guard credentials.registered, credentials.registeredServer == scope else {
+        if !credentials.registered || credentials.registeredServer != scope {
             guard let url = endpoint("/v2/installations/register", serverURL: serverURL) else {
                 throw ChatClientError.invalidServerURL
             }
