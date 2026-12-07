@@ -2,9 +2,9 @@ name: ULTRON CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ultron/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "ultron/**"]
 
 permissions:
   contents: read
