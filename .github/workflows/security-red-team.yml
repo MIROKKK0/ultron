@@ -1,0 +1,57 @@
+name: ULTRON Red Team Security
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - feat/ultron-core-assistant
+    paths:
+      - "backend/**"
+      - "security/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-red-team
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Read-only red-team audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run red-team engine tests
+        run: python -m unittest discover -s security -v
+      - name: Scan repository
+        id: scan
+        shell: bash
+        run: |
+          set +e
+          python security/red_team_engine.py --root . --json ultron-red-team-report.json --fail-on high
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-red-team-report
+          path: ultron-red-team-report.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Enforce high-severity gate
+        if: steps.scan.outputs.exit_code != '0'
+        run: |
+          echo "::error::Red-team audit found one or more HIGH/CRITICAL findings. See the uploaded report."
+          exit 1
