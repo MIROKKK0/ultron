@@ -161,12 +161,29 @@ struct ChatClient {
         return false
     }
 
+    private func registrationScope(for serverURL: String) -> String? {
+        guard var components = URLComponents(
+            string: serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        ), components.scheme?.lowercased() == "https", components.host != nil else {
+            return nil
+        }
+        // API routes are rooted at the host; path/query changes must not create a new identity.
+        components.host = components.host?.lowercased()
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        return components.string
+    }
+
     private func registerInstallationIfNeeded(serverURL: String) async throws -> InstallationCredentials {
         var credentials = try InstallationCredentialStore.loadOrCreate()
-        guard !credentials.registered else { return credentials }
-        guard let url = endpoint("/v2/installations/register", serverURL: serverURL) else {
+        guard let scope = registrationScope(for: serverURL) else {
             throw ChatClientError.invalidServerURL
         }
+        guard credentials.registered, credentials.registeredServer == scope else {
+            guard let url = endpoint("/v2/installations/register", serverURL: serverURL) else {
+                throw ChatClientError.invalidServerURL
+            }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 20
@@ -180,8 +197,10 @@ struct ChatClient {
         let (_, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ChatClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw ChatClientError.serverError(http.statusCode) }
-        credentials.registered = true
-        try InstallationCredentialStore.save(credentials)
+            credentials.registered = true
+            credentials.registeredServer = scope
+            try InstallationCredentialStore.save(credentials)
+        }
         return credentials
     }
 
