@@ -15,6 +15,7 @@ on:
     branches:
       - "test/postgres-memory-integration-ci-2026-11-19"
       - "feat/ultron-core-assistant"
+      - "ultron/integrated-assistant-v1"
   workflow_dispatch:
 
 permissions:
