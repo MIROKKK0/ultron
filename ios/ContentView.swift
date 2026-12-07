@@ -4,7 +4,7 @@ struct ContentView: View {
     @AppStorage("ultronServerURL") private var serverURL = "https://ultron-api-c5ae.onrender.com"
     @AppStorage("ultronChatHistoryData") private var storedChatHistory: Data = Data()
     @State private var messages: [ChatMessage] = [
-        ChatMessage(role: .assistant, text: "Olá. Sou o ULTRON. Núcleo neural ativo. Pode conversar comigo normalmente; sua memória fica isolada nesta instalação.")
+        ChatMessage(role: .assistant, text: "Olá. Sou o ULTRON. Núcleo neural ativo. Converse normalmente; peça para planejar, pesquisar, calcular, aprender programação ou consultar sua memória. Sua memória fica isolada nesta instalação.")
     ]
     @State private var draft = ""
     @State private var isSending = false
