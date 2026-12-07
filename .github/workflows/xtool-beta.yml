@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "feat/rea-reverse-engineering-integration"
+      - "ultron/integrated-assistant-v1"
     paths:
       - "ios/**"
       - "project.yml"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - "feat/ultron-core-assistant"
+      - "ultron/integrated-assistant-v1"
     paths:
       - "ios/**"
       - "project.yml"
