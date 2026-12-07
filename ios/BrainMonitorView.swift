@@ -41,7 +41,7 @@ struct BrainMonitorView: View {
                 let speed = phase.intensity
                 let accent: Color = phase == .error
                     ? .red
-                    : Color(red: 0.12, green: 0.72, blue: 1.0)
+                    : Color(red: 0.96, green: 0.12, blue: 0.18)
 
                 for ring in 0..<3 {
                     let ringRadius = radius * CGFloat(0.62 + Double(ring) * 0.19)
