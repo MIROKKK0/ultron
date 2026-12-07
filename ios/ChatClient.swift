@@ -425,6 +425,7 @@ struct ChatClient {
         return try JSONDecoder().decode(HistoryImportResult.self, from: data)
     }
 
+    // REA requests reuse the installation identity scoped to the configured HTTPS API host.
     func reaTools(serverURL: String) async throws -> Data {
         try await authenticatedData(
             path: "/v2/reverse-engineering/tools",
