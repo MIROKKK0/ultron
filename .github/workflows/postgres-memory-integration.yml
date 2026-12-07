@@ -5,6 +5,7 @@ on:
     branches:
       - "fix/postgres-memory-retrieval-null-parameter-2026-11-19"
       - "feat/ultron-core-assistant"
+      - "main"
     paths:
       - "backend/memory_system.py"
       - "backend/local_vector_index.py"
