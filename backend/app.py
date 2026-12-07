@@ -20,6 +20,8 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from backend.agent_core import (SELF_MODEL, benchmark_cases, improvement_proposal, plan_task, rank_memories, review_response, system_instructions)
+from backend.project_awareness import build_project_awareness
+from backend.evolution_dispatch import dispatch_evolution_workflow
 from backend.brain import run_multitask
 from backend.cognitive_workspace import CognitiveWorkspace
 from backend.memory_system import MemoryStore
@@ -79,6 +81,26 @@ def require_installation(x_installation_id: str | None = Header(default=None),
     if not row or not hmac.compare_digest(str(row["token_hash"]), supplied_hash):
         raise HTTPException(status_code=401, detail="Credencial da instalação inválida.")
     return x_installation_id
+
+
+def require_evolution_authorization(
+    x_installation_id: str | None = Header(default=None),
+    x_installation_token: str | None = Header(default=None),
+) -> str:
+    """Require a valid installation plus explicit owner-granted evolution permission."""
+    installation_id = require_installation(x_installation_id, x_installation_token)
+    with connect_db() as db:
+        row = execute(
+            db,
+            "SELECT evolution_enabled FROM installations WHERE installation_id=? AND revoked_at IS NULL",
+            (installation_id,),
+        ).fetchone()
+    if not row or not bool(row["evolution_enabled"]):
+        raise HTTPException(
+            status_code=403,
+            detail="Autoevolução não autorizada para esta instalação. O proprietário precisa conceder a permissão.",
+        )
+    return installation_id
 
 
 app.include_router(
@@ -146,8 +168,9 @@ def init_db() -> None:
             )""")
             execute(db, """CREATE TABLE IF NOT EXISTS installations (
                 installation_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT, evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE
             )""")
+            execute(db, "ALTER TABLE installations ADD COLUMN IF NOT EXISTS evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE")
             execute(db, """CREATE TABLE IF NOT EXISTS agent_evaluations (
                 id BIGSERIAL PRIMARY KEY, installation_id TEXT NOT NULL, category TEXT NOT NULL,
                 score DOUBLE PRECISION NOT NULL, passed INTEGER NOT NULL, metrics_json TEXT NOT NULL,
@@ -188,8 +211,11 @@ def init_db() -> None:
             )""")
             execute(db, """CREATE TABLE IF NOT EXISTS installations (
                 installation_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT, evolution_enabled BOOLEAN NOT NULL DEFAULT FALSE
             )""")
+            installation_columns = {row["name"] for row in execute(db, "PRAGMA table_info(installations)").fetchall()}
+            if "evolution_enabled" not in installation_columns:
+                execute(db, "ALTER TABLE installations ADD COLUMN evolution_enabled BOOLEAN NOT NULL DEFAULT 0")
             execute(db, """CREATE TABLE IF NOT EXISTS agent_evaluations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, installation_id TEXT NOT NULL, category TEXT NOT NULL,
                 score REAL NOT NULL, passed INTEGER NOT NULL, metrics_json TEXT NOT NULL,
@@ -284,6 +310,14 @@ class ReviewRequest(BaseModel):
 
 class ImprovementRequest(BaseModel):
     problem: str = Field(min_length=1, max_length=2000)
+
+
+class EvolutionDispatchRequest(BaseModel):
+    objective: str = Field(default="", max_length=1000)
+
+
+class EvolutionPermissionRequest(BaseModel):
+    enabled: bool
 
 
 class PlanRequest(BaseModel):
@@ -962,6 +996,27 @@ def revoke_installation(installation_id: str) -> dict[str, bool]:
     return {"revoked": True}
 
 
+@app.put("/installations/{installation_id}/evolution", dependencies=[Depends(require_api_token)])
+def set_installation_evolution_permission(
+    installation_id: str,
+    payload: EvolutionPermissionRequest,
+) -> dict[str, Any]:
+    """Grant or revoke the ability of one installation to dispatch privileged evolution jobs."""
+    with connect_db() as db:
+        cursor = execute(
+            db,
+            "UPDATE installations SET evolution_enabled=? WHERE installation_id=? AND revoked_at IS NULL",
+            (payload.enabled, installation_id),
+        )
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Instalação não encontrada ou revogada.")
+    return {
+        "installation_id": installation_id,
+        "evolution_enabled": payload.enabled,
+        "changed_by": "server_owner",
+    }
+
+
 @app.post("/v2/memory")
 def add_typed_memory(payload: TypedMemoryRequest, installation_id: str = Depends(require_installation)) -> dict[str, Any]:
     with connect_db() as db:
@@ -1332,7 +1387,17 @@ def self_knowledge() -> dict[str, Any]:
         "external_ai_tokens_required": False,
         "auth_configured": bool(os.getenv("ULTRON_API_TOKEN")),
     }
-    return {"identity": SELF_MODEL.public_dict(), "runtime": health}
+    return {
+        "identity": SELF_MODEL.public_dict(),
+        "runtime": health,
+        "project_awareness": build_project_awareness(),
+    }
+
+
+@app.get("/project/awareness", dependencies=[Depends(require_api_token)])
+def project_awareness() -> dict[str, Any]:
+    """Expose a read-only, secret-free map of the checked-out ULTRON project."""
+    return build_project_awareness()
 
 
 @app.post("/reflect", dependencies=[Depends(require_api_token)])
@@ -1342,7 +1407,26 @@ def reflect(request: ReviewRequest) -> dict[str, Any]:
 
 @app.post("/improvement-proposals", dependencies=[Depends(require_api_token)])
 def propose_improvement(request: ImprovementRequest) -> dict[str, Any]:
-    return improvement_proposal(request.problem)
+    proposal = improvement_proposal(request.problem)
+    proposal["project_awareness"] = build_project_awareness()
+    proposal["promotion_policy"] = {
+        "candidate_evaluation": "frozen_benchmark_and_full_regression_suite",
+        "automatic_merge": False,
+        "automatic_deployment": False,
+        "human_review_required": True,
+    }
+    return proposal
+
+
+@app.post("/evolution/dispatch", dependencies=[Depends(require_evolution_authorization)])
+def dispatch_recursive_evolution(request: EvolutionDispatchRequest) -> dict[str, Any]:
+    """Ask the default-branch worker to research and evolve the development core."""
+    try:
+        return dispatch_evolution_workflow(request.objective)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/agent/plan", dependencies=[Depends(require_api_token)])
