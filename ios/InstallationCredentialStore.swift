@@ -5,6 +5,8 @@ struct InstallationCredentials: Codable {
     let id: String
     let token: String
     var registered: Bool
+    // Optional for backwards compatibility with credentials already stored in Keychain.
+    var registeredServer: String? = nil
 }
 
 enum InstallationCredentialStore {
@@ -69,6 +71,7 @@ enum InstallationCredentialStore {
     static func setRegistered(_ registered: Bool) throws {
         var credentials = try loadOrCreate()
         credentials.registered = registered
+        if !registered { credentials.registeredServer = nil }
         try save(credentials)
     }
 
