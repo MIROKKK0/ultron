@@ -51,7 +51,7 @@ jobs:
           name: ULTRON-iOS-Simulator
           path: build/DerivedData/Build/Products/Debug-iphonesimulator/ULTRON.app
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
   device-ipa:
     runs-on: macos-latest
@@ -79,10 +79,19 @@ jobs:
             build
       - name: Package IPA for SideStore signing
         run: |
+          APP_PATH="build/DeviceData/Build/Products/Release-iphoneos/ULTRON.app"
+          test -d "$APP_PATH"
+          test -x "$APP_PATH/ULTRON"
+          plutil -lint "$APP_PATH/Info.plist"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
+          test "$BUNDLE_ID" = "app.ultron.assistant"
           mkdir -p build/ipa/Payload
-          cp -R build/DeviceData/Build/Products/Release-iphoneos/ULTRON.app build/ipa/Payload/
-          cd build/ipa
-          /usr/bin/zip -qry ULTRON.ipa Payload
+          cp -R "$APP_PATH" build/ipa/Payload/ULTRON.app
+          (cd build/ipa && /usr/bin/zip -qry "$GITHUB_WORKSPACE/build/ipa/ULTRON.ipa" Payload)
+          test -s build/ipa/ULTRON.ipa
+          /usr/bin/unzip -t build/ipa/ULTRON.ipa
+          /usr/bin/unzip -Z1 build/ipa/ULTRON.ipa | grep -Fx 'Payload/ULTRON.app/Info.plist'
+          shasum -a 256 build/ipa/ULTRON.ipa
       - name: Upload iPhone IPA
         uses: actions/upload-artifact@v4
         with:

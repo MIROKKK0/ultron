@@ -18,7 +18,7 @@ struct NeuralActivityView: View {
     private var accent: Color {
         phase == .error
             ? Color(red: 1.0, green: 0.24, blue: 0.30)
-            : Color(red: 0.18, green: 0.82, blue: 1.0)
+            : Color(red: 0.96, green: 0.12, blue: 0.18)
     }
 
     var body: some View {
