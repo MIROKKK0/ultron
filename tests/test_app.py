@@ -9,7 +9,7 @@ os.environ["ULTRON_DB_PATH"] = str(Path(tempfile.gettempdir()) / "ultron-tests.s
 os.environ["ULTRON_API_TOKEN"] = "test-ultron-token"
 
 from fastapi.testclient import TestClient
-from backend.app import app, calculate, save_conversation, require_installation
+from backend.app import app, calculate, save_conversation, require_installation, require_evolution_authorization
 
 client = TestClient(app)
 AUTH = {"Authorization": "Bearer test-ultron-token"}
@@ -427,12 +427,12 @@ class UltronTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_recursive_evolution_dispatch_requires_github_token(self):
-        app.dependency_overrides[require_installation] = lambda: "test-installation"
+        app.dependency_overrides[require_evolution_authorization] = lambda: "test-installation"
         try:
             with patch.dict(os.environ, {"ULTRON_GITHUB_TOKEN": ""}, clear=False):
                 response = client.post("/evolution/dispatch", json={"objective": "melhorar o núcleo"})
         finally:
-            app.dependency_overrides.pop(require_installation, None)
+            app.dependency_overrides.pop(require_evolution_authorization, None)
         self.assertEqual(response.status_code, 503)
 
     def test_recursive_evolution_dispatches_default_branch_worker(self):
