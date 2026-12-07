@@ -34,3 +34,5 @@ A versão inicial faz análise estática focada na arquitetura atual do ULTRON. 
 Não há acesso ao dark web neste fluxo. A auditoria usa o repositório autorizado e referências públicas verificáveis.
 
 The automated audit also runs against `ultron/integrated-assistant-v1`; only HIGH and CRITICAL findings block the workflow. MEDIUM findings remain visible for remediation tracking.
+
+The report is generated from the merge candidate; it does not execute exploits or make network requests.
