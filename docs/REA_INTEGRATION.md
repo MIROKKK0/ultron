@@ -62,7 +62,7 @@ The workflow dispatch payload contains only a random job ID. The actual target U
 - This first native worker runs REA's Ghidra provider overview and a bounded set of function dossiers on the main executable. Full-project decompilation, separate framework/dylib passes, richer resource inventory, and evidence-to-source mapping remain additional analysis stages.
 - Rebuilding a website/app means producing a clean-room implementation from observed behavior and assets that the user is authorized to reuse. It does not copy private server code, credentials, private APIs, paid assets, or protected source.
 - The ULTRON repository is public. To avoid leaking a submitted IPA, app pseudocode or captured website scripts, the worker does **not** upload raw evidence as a GitHub Actions artifact. Raw worker files stay on the ephemeral runner and disappear with it; only the bounded report summary is sent over the callback token to ULTRON's job database. The GitHub run link exposes technical logs, not a downloadable IPA or source bundle.
-- xtool 2.0.0-beta.1 is prerelease. Its build must independently pass ZIP, app bundle, executable and bundle-ID checks. An unsigned IPA is not signed or installed automatically.
+- xtool 2.0.0-beta.2 is prerelease. Its build must independently pass ZIP, app bundle, executable and bundle-ID checks. An unsigned IPA is not signed or installed automatically.
 
 ## Acceptance checklist
 
