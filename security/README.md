@@ -32,3 +32,5 @@ O workflow não precisa de secrets nem de um computador local.
 A versão inicial faz análise estática focada na arquitetura atual do ULTRON. Ela não comprova explorabilidade em produção e não substitui teste dinâmico autenticado. A etapa seguinte pode adicionar testes de integração contra um ambiente de staging isolado, com contas-canário e quotas próprias.
 
 Não há acesso ao dark web neste fluxo. A auditoria usa o repositório autorizado e referências públicas verificáveis.
+
+The automated audit also runs against `ultron/integrated-assistant-v1`; only HIGH and CRITICAL findings block the workflow. MEDIUM findings remain visible for remediation tracking.
